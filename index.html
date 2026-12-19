@@ -2,8 +2,16 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#04070d">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Chiller">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="apple-touch-icon" href="icons/jv-180.png">
+<link rel="apple-touch-icon" sizes="180x180" href="icons/jv-180.png">
+<link rel="icon" href="icons/jv-192.png">
 <title>Relatório de Manutenção – Chiller</title>
-<meta name="claude:search" content="Formulário digital de relatório de manutenção de chiller para preencher no celular: dados do equipamento, checklists com SIM e NÃO, medições por circuito, bombas de água gelada e de condensação, observações e assinaturas. Salva o rascunho no aparelho e gera um texto para copiar para o relatório principal. Aba separada para os relatórios salvos, organizados em pastas. Painel no topo com progresso em tempo real e atalhos para cada seção, visual em preto e azul-marinho com tema de refrigeração, LEDs animados nas bordas e efeitos ao passar o cursor. Parecido com um checklist de manutenção preventiva ou ordem de serviço.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <style>
 :root{--bg:#f6f7f9;--card:#fff;--tx:#1d2330;--mut:#6b7280;--bd:#dfe3ea;--pri:#1f6feb;--red:#d92d20;--grn:#067647;--redbg:#fee4e2;--grnbg:#d1fadf;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
@@ -222,12 +230,20 @@ button:hover{border-color:var(--pri);box-shadow:0 0 14px rgba(96,165,250,.3)}
 @media screen{#hero{padding:0 14px 20px}#hero:not([open]){padding-bottom:10px}}
 @media (prefers-reduced-motion:reduce){#hero,#hero::after,header b::before{animation:none!important}.rg .v{transition:none}}
 @media print{#hero,#bg{display:none!important}}
+html{-webkit-text-size-adjust:100%}
+*{-webkit-tap-highlight-color:transparent}
+button,summary,select,input,label{touch-action:manipulation}
+input,select,textarea,label input,label select,label textarea,.tw input,.gr input{font-size:16px!important}
+body{overscroll-behavior-y:none}
+#ins{margin:0 0 12px;padding:12px 14px;border:1px solid var(--gbd);border-radius:14px;background:rgba(31,79,158,.2);font-size:13px;line-height:1.5}
+#ins button{margin:8px 8px 0 0}
 </style>
 </head>
 <body>
 <div id="bg" aria-hidden="true"></div><div id="ov"></div><nav id="dr" aria-label="Menu"></nav>
 <header><button class="ic" id="mn" aria-label="Abrir menu"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button><b id="ttl">Relatório – Chiller</b><span id="prog"></span><button id="new">Novo</button></header>
 <main>
+<div id="ins" hidden></div>
 <div id="v-rel">
 <details id="hero" open><summary>Painel do chiller</summary><div class="hk"><span id="hc">● Sistema online</span><span id="hq"></span></div><h1 id="hh">Chiller</h1><div id="hs"></div>
 <div class="hr"><div class="rg"><svg viewBox="0 0 120 120"><circle class="t" cx="60" cy="60" r="52"/><circle class="v" id="rv" cx="60" cy="60" r="52" pathLength="100"/></svg><div class="rn"><b id="rp2">0%</b><small>concluído</small></div></div>
@@ -281,6 +297,10 @@ button:hover{border-color:var(--pri);box-shadow:0 0 14px rgba(96,165,250,.3)}
 </div>
 </main>
 <script>
+if(!window.claude){(function(){var K="chiller-db-v1";function ld(){try{return JSON.parse(localStorage.getItem(K)||"{}")}catch(e){return{}}}function sv(o){localStorage.setItem(K,JSON.stringify(o))}
+function D(p){return{get:async function(){var o=ld();return{exists:p in o,data:function(){return o[p]}}},set:async function(d){var o=ld();o[p]=d;sv(o)},update:async function(d){var o=ld();o[p]=Object.assign(o[p]||{},d);sv(o)},delete:async function(){var o=ld();delete o[p];sv(o)}}}
+function C(pre){var lim=200,dir=1,q={f:"savedAt",orderBy:function(f,d){q.f=f;dir=d==="desc"?-1:1;return q},limit:function(n){lim=n;return q},get:async function(){var o=ld(),a=Object.keys(o).filter(function(k){return k.indexOf(pre+"/")===0}).map(function(k){return o[k]});a.sort(function(x,y){return dir*((x[q.f]||0)-(y[q.f]||0))});return{docs:a.slice(0,lim).map(function(d){return{data:function(){return d}}})}}};return q}
+window.claude={use:async function(n){return n==="user"?{id:async function(){return"local"}}:{doc:D,collection:C}}}})()}
 var KEY="chiller-f-te-17";
 function fresh(){return{h:{cliente:"Tribunal de Justiça",equip:"Chiller",tipo:"Preventiva"},c:{},r:{},n:2,f:{},p:{cond:"ar"},b:{},pasta:"",id:null}}
 var S=fresh();
@@ -488,6 +508,14 @@ clk();setInterval(clk,1000);hud();
 var _go=go;go=function(v){_go(v);if(v==="hist"&&DB)loadHist()};
 document.addEventListener("pointermove",function(e){var c=e.target.closest&&e.target.closest("#v-rel>details:not(#hero),#ck>details,#pp>details,#rd>details,.card");if(!c)return;var r=c.getBoundingClientRect();c.style.setProperty("--mx",(e.clientX-r.left)+"px");c.style.setProperty("--my",(e.clientY-r.top)+"px")});
 document.addEventListener("pointerdown",function(e){var b=e.target.closest&&e.target.closest("button");if(!b||b.id==="mn")return;var r=b.getBoundingClientRect(),s=document.createElement("span");s.className="rp";s.style.left=(e.clientX-r.left)+"px";s.style.top=(e.clientY-r.top)+"px";b.appendChild(s);setTimeout(function(){s.remove()},650);try{if(navigator.vibrate)navigator.vibrate(8)}catch(x){}});
+(function(){try{var sa=navigator.standalone||matchMedia("(display-mode: standalone)").matches;if(sa)return;if(localStorage.getItem("ins-off"))return}catch(e){}
+var ua=navigator.userAgent,ios=/iphone|ipad|ipod/i.test(ua)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1),el=$("ins"),h="",dp=null;
+function show(){el.innerHTML=h+'<br><button id="ins-x">Entendi, ocultar</button>'+(dp?'<button class="pri" id="ins-i">Instalar app</button>':"");el.hidden=false}
+if(location.protocol==="file:"||/(^|\.)github\.com$|githubusercontent\.com$/.test(location.hostname)){h="<b>Esta não é a forma de instalar.</b> Arquivos abertos direto do computador ou do GitHub não viram app. Ative o <b>GitHub Pages</b> no repositório e abra o endereço <b>https://SEU-USUARIO.github.io/NOME-DO-REPOSITORIO/</b> no Safari.";show()}
+else if(ios){h=/CriOS|FxiOS|EdgiOS/.test(ua)?"<b>Abra este endereço no Safari</b> para instalar: Compartilhar (quadrado com seta) &gt; <b>Adicionar à Tela de Início</b>.":"<b>Instalar no iPhone:</b> toque em <b>Compartilhar</b> (quadrado com seta, na barra de baixo) &gt; <b>Adicionar à Tela de Início</b> &gt; <b>Adicionar</b>.";show()}
+else{window.addEventListener("beforeinstallprompt",function(e){e.preventDefault();dp=e;h="<b>Dá para instalar este app</b> no seu aparelho.";show()})}
+document.addEventListener("click",function(e){var t=e.target;if(t.id==="ins-x"){el.hidden=true;try{localStorage.setItem("ins-off","1")}catch(x){}}if(t.id==="ins-i"&&dp){dp.prompt();dp=null;el.hidden=true}})})();
+if("serviceWorker" in navigator&&location.protocol.indexOf("http")===0)navigator.serviceWorker.register("sw.js");
 </script>
 </body>
 </html>
