@@ -533,7 +533,19 @@ input[type=month]::-webkit-date-and-time-value,input[type=date]::-webkit-date-an
 .sgb.on .sgh{opacity:0}
 .sga{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:6px;min-height:36px}
 .sgs{font-size:13.5px;color:var(--ice2)}
-#sgx{width:auto;padding:8px 14px;font-size:14px}
+#sgx,#sgme{width:auto;padding:8px 14px;font-size:14px}
+.sgbt{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}
+#sgme{border-color:rgba(var(--icer),.6);color:var(--ice2)}
+.sgmt{width:100%;margin-top:8px;padding:10px 14px;text-align:left;font-size:14.5px;color:var(--ice2);display:flex;justify-content:space-between;align-items:center}
+.sgmt span{transition:transform .2s}.sgmt.on span{transform:rotate(180deg)}
+.sgmp{margin-top:8px;padding:12px;border:1px solid rgba(var(--icer),.3);border-radius:14px;background:rgba(var(--icer),.05)}
+.sgpv{display:grid;place-items:center;min-height:78px;padding:8px;border-radius:10px;background:linear-gradient(180deg,#f8fafc,#e8eef4)}
+.sgpv img{max-width:100%;max-height:90px;display:block}
+.sgpv span{font-size:13px;color:#6f7f8f}
+.sgmb{display:flex;flex-direction:column;gap:8px;margin-top:10px}
+.sgmb button{width:100%;padding:10px;font-size:14.5px}
+.sgmm{font-size:13.5px;color:var(--ice2);margin-top:8px}.sgmm:empty{display:none}
+.sgmi{font-size:12.5px;color:var(--mut);margin-top:8px;line-height:1.45}
 
 /* ---- tabelas ---- */
 .tw th,.tw td{border-color:rgba(var(--cr),.22)}
@@ -910,17 +922,23 @@ function chs(){var v=String(S.h.chiller||""),o='<option value="">Selecione</opti
 if(v&&!/^[1-5]$/.test(v))o+='<option value="'+esc(v)+'" selected>'+esc(v)+'</option>';
 return '<label>Chiller nº<select data-h="chiller">'+o+'</select></label>'}
 /* assinatura digital do técnico (Fechamento) */
-var SIGHTML='<div class="full sg"><div class="sgl">Assinatura do técnico</div><div class="sgb"><canvas id="sgc" aria-label="Caixa de assinatura do técnico"></canvas><i class="sgline"></i><span class="sgh">Assine aqui com o dedo</span></div><div class="sga"><span id="sgs" class="sgs"></span><button type="button" id="sgx">Limpar assinatura</button></div></div>';
+var SIGHTML='<div class="full sg"><div class="sgl">Assinatura do técnico</div><div class="sgb"><canvas id="sgc" aria-label="Caixa de assinatura do técnico"></canvas><i class="sgline"></i><span class="sgh">Assine aqui com o dedo</span></div>'
++'<div class="sga"><span id="sgs" class="sgs"></span><div class="sgbt"><button type="button" id="sgme" hidden>Usar minha assinatura</button><button type="button" id="sgx" hidden>Limpar</button></div></div>'
++'<button type="button" id="sgmt" class="sgmt" aria-expanded="false">Minha assinatura <span aria-hidden="true">▾</span></button>'
++'<div id="sgmp" class="sgmp" hidden><div id="sgpv" class="sgpv"></div><div class="sgmb"><button type="button" id="sgfb">Carregar foto da assinatura</button><button type="button" id="sgsv" hidden>Salvar a da caixa como minha</button><button type="button" id="sgdel" hidden>Apagar minha assinatura</button></div>'
++'<input type="file" id="sgf" accept="image/*" hidden><div id="sgmm" class="sgmm"></div><div class="sgmi">Fica guardada só neste aparelho (no app do Claude, só na sua conta). Quem usa o app em outro celular não vê a sua assinatura. Para a foto: assinatura em papel branco, boa luz, enquadrando só a assinatura.</div></div></div>';
 var SG={c:null,x:null,draw:false,pts:[],ro:null};
 function sigInit(){var c=$("sgc");if(!c)return;SG.c=c;SG.x=c.getContext?c.getContext("2d"):null;SG.draw=false;
 c.addEventListener("pointerdown",sgDown);c.addEventListener("pointermove",sgMove);c.addEventListener("pointerup",sgUp);c.addEventListener("pointercancel",sgUp);
-$("sgx").addEventListener("click",sigClear);
+$("sgx").addEventListener("click",sigClear);$("sgme").addEventListener("click",sgUseMine);$("sgmt").addEventListener("click",sgPanel);$("sgfb").addEventListener("click",function(){$("sgf").value="";$("sgf").click()});$("sgf").addEventListener("change",sgFile);$("sgsv").addEventListener("click",sgSaveBox);$("sgdel").addEventListener("click",sgDelMine);
 if(window.ResizeObserver){if(SG.ro)SG.ro.disconnect();SG.ro=new ResizeObserver(function(){sigFit()});SG.ro.observe(c)}
 sigFit()}
 function sigFit(){var c=SG.c;if(!c||!c.isConnected)return;sigUI();if(!SG.x)return;var r=c.getBoundingClientRect();if(!r.width||!r.height)return;var d=Math.min(window.devicePixelRatio||1,3),w=Math.round(r.width*d),h=Math.round(r.height*d);
 if(c.width===w&&c.height===h&&SG.fit)return;SG.fit=1;c.width=w;c.height=h;var x=SG.x;x.setTransform(d,0,0,d,0,0);x.lineCap="round";x.lineJoin="round";x.strokeStyle="#0b2340";x.fillStyle="#0b2340";
 var src=S.f&&S.f.assin;if(src){var im=new Image();im.onload=function(){if(SG.c!==c)return;var k=Math.min(r.width/im.width,r.height/im.height),iw=im.width*k,ih=im.height*k;x.drawImage(im,(r.width-iw)/2,(r.height-ih)/2,iw,ih)};im.src=src}}
-function sigUI(){var on=!!(S.f&&S.f.assin);if(SG.c)SG.c.parentNode.classList.toggle("on",on||SG.draw);var t=$("sgs");if(t)t.textContent=on?"✓ Assinatura registrada":"";var b=$("sgx");if(b)b.hidden=!on}
+function sigUI(){var on=!!(S.f&&S.f.assin);if(SG.c)SG.c.parentNode.classList.toggle("on",on||SG.draw);var t=$("sgs");if(t)t.textContent=on?"✓ Assinatura registrada":"";var b=$("sgx");if(b)b.hidden=!on;
+var me=$("sgme");if(!me)return;me.hidden=!MYSIG;$("sgsv").hidden=!on;$("sgdel").hidden=!MYSIG;var pv=$("sgpv");pv.innerHTML="";
+if(MYSIG){var im=new Image();im.alt="Minha assinatura";im.src=MYSIG;pv.appendChild(im)}else{var sp=document.createElement("span");sp.textContent=DB?"Nenhuma assinatura salva neste aparelho.":"Carregando…";pv.appendChild(sp)}}
 function sgPt(e){var r=SG.c.getBoundingClientRect();return {x:e.clientX-r.left,y:e.clientY-r.top,p:e.pointerType==="pen"&&e.pressure?e.pressure:.5}}
 function sgW(p){return 1.4+p*2.4}
 function sgDown(e){if(!SG.x||(e.button&&e.button>0))return;e.preventDefault();try{SG.c.setPointerCapture(e.pointerId)}catch(x){}
@@ -931,6 +949,47 @@ var m1={x:(a.x+b.x)/2,y:(a.y+b.y)/2},m2={x:(b.x+p.x)/2,y:(b.y+p.y)/2};x.lineWidt
 function sgUp(e){if(!SG.draw)return;SG.draw=false;var n=SG.pts.length;if(n>1){var a=SG.pts[n-2],b=SG.pts[n-1],x=SG.x;x.beginPath();x.moveTo((a.x+b.x)/2,(a.y+b.y)/2);x.lineTo(b.x,b.y);x.stroke()}sigSave()}
 function sigSave(){var c=SG.c;if(!c||!c.width)return;try{var o=document.createElement("canvas"),W=600,H=Math.max(1,Math.round(W*c.height/c.width));o.width=W;o.height=H;o.getContext("2d").drawImage(c,0,0,W,H);S.f.assin=o.toDataURL("image/png");save()}catch(x){}sigUI()}
 function sigClear(){S.f.assin="";save();if(SG.x){SG.x.save();SG.x.setTransform(1,0,0,1,0,0);SG.x.clearRect(0,0,SG.c.width,SG.c.height);SG.x.restore()}SG.draw=false;sigUI()}
+var MYSIG="";
+function sgMsg(m){var e=$("sgmm");if(e)e.textContent=m||""}
+function sgPanel(){var p=$("sgmp"),o=p.hidden;p.hidden=!o;$("sgmt").setAttribute("aria-expanded",o?"true":"false");$("sgmt").classList.toggle("on",o);sgMsg("")}
+function sgStore(img){if(!DB)return Promise.reject(new Error("sem armazenamento"));return DB.doc(P+"/_assin").set({rid:"_assin",savedAt:9e15-1,img:img}).then(function(){MYSIG=img;sigUI()})}
+/* recorta a tinta de uma imagem (pela transparência), ignorando pontinhos soltos nas bordas */
+function sgCrop(c,W,H,A){var cols=new Uint32Array(W),rows=new Uint32Array(H),tot=0;for(var y=0;y<H;y++)for(var x=0;x<W;x++)if(A[y*W+x]>127){cols[x]++;rows[y]++;tot++}
+if(!tot)return null;function span(v,n){var cut=tot*0.006,a=0,b=n-1,s=0;while(a<n&&s+v[a]<=cut){s+=v[a];a++}s=0;while(b>0&&s+v[b]<=cut){s+=v[b];b--}return [a,b]}
+var sx=span(cols,W),sy=span(rows,H),pad=Math.round(Math.max(sx[1]-sx[0],sy[1]-sy[0])*0.04)+4,x0=Math.max(0,sx[0]-pad),x1=Math.min(W-1,sx[1]+pad),y0=Math.max(0,sy[0]-pad),y1=Math.min(H-1,sy[1]+pad);
+var cw=x1-x0+1,ch=y1-y0+1,k=Math.min(1,700/cw),o=document.createElement("canvas");o.width=Math.max(1,Math.round(cw*k));o.height=Math.max(1,Math.round(ch*k));o.getContext("2d").drawImage(c,x0,y0,cw,ch,0,0,o.width,o.height);return o.toDataURL("image/png")}
+/* foto -> assinatura com fundo transparente (tudo no aparelho) */
+function sgPhoto(file){return new Promise(function(res,rej){var u=URL.createObjectURL(file),im=new Image();im.onerror=function(){rej(new Error("img"))};im.onload=function(){try{URL.revokeObjectURL(u);
+var W0=im.naturalWidth,H0=im.naturalHeight,sc=Math.min(1,1100/Math.max(W0,H0)),W=Math.max(1,Math.round(W0*sc)),H=Math.max(1,Math.round(H0*sc));
+var c=document.createElement("canvas");c.width=W;c.height=H;var x=c.getContext("2d");x.drawImage(im,0,0,W,H);var P0=x.getImageData(0,0,W,H).data;
+var sw=Math.max(4,Math.round(W/16)),sh=Math.max(4,Math.round(H/16)),b=document.createElement("canvas");b.width=sw;b.height=sh;var bx=b.getContext("2d");bx.imageSmoothingEnabled=true;bx.imageSmoothingQuality="high";bx.drawImage(c,0,0,sw,sh);
+var b2=document.createElement("canvas");b2.width=W;b2.height=H;var b2x=b2.getContext("2d");b2x.imageSmoothingEnabled=true;b2x.imageSmoothingQuality="high";b2x.drawImage(b,0,0,W,H);var B=b2x.getImageData(0,0,W,H).data;
+var n=W*H,dv=new Uint8ClampedArray(n),hist=new Uint32Array(256);for(var i=0,j=0;j<n;i+=4,j++){var l=.299*P0[i]+.587*P0[i+1]+.114*P0[i+2],lb=.299*B[i]+.587*B[i+1]+.114*B[i+2],dd=(lb-l)*255/Math.max(lb,40);dv[j]=dd;hist[dv[j]]++}
+var sum=0,t;for(t=0;t<256;t++)sum+=t*hist[t];var sB=0,wB=0,best=-1,th=30;for(t=0;t<256;t++){wB+=hist[t];if(!wB)continue;var wF=n-wB;if(!wF)break;sB+=t*hist[t];var mB=sB/wB,mF=(sum-sB)/wF,v=wB*wF*(mB-mF)*(mB-mF);if(v>best){best=v;th=t}}
+th=Math.max(22,Math.min(th,110));var lo=th*.55,hi=th*1.25+8,O=x.createImageData(W,H),Q=O.data,A=new Uint8ClampedArray(n);
+for(j=0;j<n;j++){var a=(dv[j]-lo)/(hi-lo);a=a<0?0:a>1?1:a;var k4=j*4;Q[k4]=11;Q[k4+1]=35;Q[k4+2]=64;Q[k4+3]=A[j]=Math.round(a*255)}
+/* tira traços que encostam na borda da foto (mesa, beira do papel) e pontinhos soltos */
+var Mk=new Uint8Array(n);for(j=0;j<n;j++)Mk[j]=A[j]>100?1:0;var lab=new Int32Array(n),stk=new Int32Array(n),csz=[0],cbd=[0],cbw=[0],cbh=[0],totI=0;
+for(j=0;j<n;j++){if(!Mk[j]||lab[j])continue;var id=csz.length,sz=0,bd=0,sp=0,mnx=W,mxx=0,mny=H,mxy=0;stk[sp++]=j;lab[j]=id;
+while(sp){var q=stk[--sp],qx=q%W,qy=(q-qx)/W;sz++;if(qx<mnx)mnx=qx;if(qx>mxx)mxx=qx;if(qy<mny)mny=qy;if(qy>mxy)mxy=qy;if(qx===0||qy===0||qx===W-1||qy===H-1)bd=1;
+if(qx>0&&Mk[q-1]&&!lab[q-1]){lab[q-1]=id;stk[sp++]=q-1}if(qx<W-1&&Mk[q+1]&&!lab[q+1]){lab[q+1]=id;stk[sp++]=q+1}
+if(qy>0&&Mk[q-W]&&!lab[q-W]){lab[q-W]=id;stk[sp++]=q-W}if(qy<H-1&&Mk[q+W]&&!lab[q+W]){lab[q+W]=id;stk[sp++]=q+W}}
+csz.push(sz);cbd.push(bd);cbw.push(mxx-mnx+1);cbh.push(mxy-mny+1);totI+=sz}
+var rmB=0;for(var ci=1;ci<csz.length;ci++)if(cbd[ci])rmB+=csz[ci];var inner=totI-rmB>=totI*.15,minS=Math.max(10,n*.00003),rm=new Uint8Array(csz.length);
+for(ci=1;ci<csz.length;ci++){var edge=cbd[ci]&&(inner||cbw[ci]>=W*.9||cbh[ci]>=H*.9);rm[ci]=edge||csz[ci]<minS?1:0}
+var near=new Uint8Array(n);for(j=0;j<n;j++)if(lab[j]&&rm[lab[j]])near[j]=1;
+for(j=0;j<n;j++){var rj=near[j];if(!rj&&A[j]&&!lab[j]){var jx=j%W;rj=(jx>0&&near[j-1])||(jx<W-1&&near[j+1])||(j>=W&&near[j-W])||(j<n-W&&near[j+W])}if(rj){A[j]=0;Q[j*4+3]=0}}
+x.putImageData(O,0,0);var out=sgCrop(c,W,H,A);if(!out)throw new Error("vazia");res(out)}catch(e){rej(e)}};im.src=u})}
+function sgFile(e){var f=e.target.files&&e.target.files[0];if(!f)return;sgMsg("Tratando a foto…");
+sgPhoto(f).then(function(img){return sgStore(img).then(function(){sgMsg("Assinatura salva neste aparelho. Toque em Usar minha assinatura para colocá-la no relatório.")})})
+.catch(function(er){sgMsg(er&&er.message==="vazia"?"Não encontrei a assinatura na foto. Tente com papel branco, boa luz e só a assinatura no enquadramento.":"Não consegui salvar a assinatura. Tente de novo.")})}
+function sgSaveBox(){var src=S.f&&S.f.assin;if(!src)return;var im=new Image();im.onload=function(){try{var W=im.naturalWidth,H=im.naturalHeight,c=document.createElement("canvas");c.width=W;c.height=H;var x=c.getContext("2d");x.drawImage(im,0,0);var D=x.getImageData(0,0,W,H).data,A=new Uint8ClampedArray(W*H);for(var j=0;j<W*H;j++)A[j]=D[j*4+3];
+var out=sgCrop(c,W,H,A);if(!out)return;sgStore(out).then(function(){sgMsg("Assinatura da caixa salva como sua.")},function(){sgMsg("Não consegui salvar a assinatura. Tente de novo.")})}catch(e){sgMsg("Não consegui salvar a assinatura. Tente de novo.")}};im.src=src}
+function sgDelMine(){var b=$("sgdel");if(!b.dataset.arm){b.dataset.arm="1";b.textContent="Confirmar: apagar?";setTimeout(function(){if(b.isConnected){b.dataset.arm="";b.textContent="Apagar minha assinatura"}},4000);return}
+b.dataset.arm="";b.textContent="Apagar minha assinatura";if(!DB)return;DB.doc(P+"/_assin").delete().then(function(){MYSIG="";sigUI();sgMsg("Sua assinatura foi apagada deste aparelho.")},function(){sgMsg("Não consegui apagar. Tente de novo.")})}
+function sgUseMine(){if(!MYSIG||!SG.c)return;var r=SG.c.getBoundingClientRect(),bw=r.width||340,bh=r.height||170,W=600,H=Math.round(W*bh/bw),im=new Image();
+im.onload=function(){var o=document.createElement("canvas");o.width=W;o.height=H;var x=o.getContext("2d"),lineY=H*(1-40/bh),mw=W*.8,mh=lineY*.9,k=Math.min(mw/im.width,mh/im.height),iw=im.width*k,ih=im.height*k;
+x.drawImage(im,(W-iw)/2,lineY-ih+H*.03,iw,ih);S.f.assin=o.toDataURL("image/png");save();SG.fit=0;sigFit();sigUI()};im.src=MYSIG}
 document.addEventListener("toggle",function(e){if(SG.c&&e.target.contains&&e.target.contains(SG.c)&&e.target.open)setTimeout(sigFit,30)},true);
 window.addEventListener("resize",function(){setTimeout(sigFit,60)});
 function rh(){
@@ -1016,9 +1075,9 @@ var lo=by[""]||[];h+=(fs.length&&lo.length?'<h4>Sem pasta</h4>':'')+lo.map(hi).j
 if(!RL.length)h+='<div class="tx">Nenhum relatório salvo ainda.</div>';
 $("hl").innerHTML=h}
 async function loadHist(){try{var q=await DB.collection(P).orderBy("savedAt","desc").limit(200).get();
-var rl=[],fs=[];q.docs.forEach(function(s){var d=s.data();if(d.rid==="_pastas"){try{fs=JSON.parse(d.lista||"[]")}catch(e){}}else rl.push(d)});
+var rl=[],fs=[];q.docs.forEach(function(s){var d=s.data();if(d.rid==="_pastas"){try{fs=JSON.parse(d.lista||"[]")}catch(e){}}else if(d.rid==="_assin"){MYSIG=d.img||""}else rl.push(d)});
 FOLD=fs;rl.forEach(function(d){if(d.pasta&&FOLD.indexOf(d.pasta)<0)FOLD.push(d.pasta)});RL=rl;
-$("hn").textContent="("+rl.length+")";rhl();rf();rs()}catch(e){$("hl").textContent="Não consegui carregar o histórico."}}
+$("hn").textContent="("+rl.length+")";rhl();rf();rs();sigUI()}catch(e){$("hl").textContent="Não consegui carregar o histórico."}}
 async function saveFold(){try{await DB.doc(P+"/_pastas").set({rid:"_pastas",savedAt:9e15,lista:JSON.stringify(FOLD)})}catch(e){hmsg("Não consegui salvar a pasta.")}}
 async function setPasta(id,p){var r=DB.doc(P+"/"+id),s=await r.get();if(!s.exists)throw new Error("nao existe");var j=JSON.parse(s.data().json);j.pasta=p;await r.update({pasta:p,json:JSON.stringify(j)})}
 async function moveRep(id,p){try{await setPasta(id,p);if(S.id===id){S.pasta=p;save();rf()}hmsg(p?"Relatório movido para a pasta "+p+".":"Relatório movido para Sem pasta.");loadHist()}catch(e){hmsg("Não consegui mover o relatório. Tente de novo.")}}
@@ -1543,6 +1602,13 @@ function loadJs(u){return new Promise(function(res,rej){var s=document.createEle
 function libs(){if(window.jspdf&&window.jspdf.jsPDF&&window.jspdf.jsPDF.API.autoTable)return Promise.resolve();if(PDFL)return PDFL;
 PDFL=loadJs("https://cdn.jsdelivr.net/npm/jspdf@2.5.2/dist/jspdf.umd.min.js").then(function(){return loadJs("https://cdn.jsdelivr.net/npm/jspdf-autotable@3.8.4/dist/jspdf.plugin.autotable.min.js")}).catch(function(e){PDFL=null;throw e});return PDFL}
 function tx(s){return String(s==null?"":s).replace(/\u2194/g,"<>").replace(/[\u2013\u2014]/g,"-").replace(/[\u2018\u2019]/g,"'").replace(/[\u201c\u201d]/g,'"').replace(/[^\x00-\xff]/g,"")}
+var SIGT=null;
+function prepSig(){SIGT=null;var src=S.f&&S.f.assin;if(!src)return Promise.resolve();return new Promise(function(res){var im=new Image();
+im.onload=function(){try{var W=im.naturalWidth,H=im.naturalHeight,c=document.createElement("canvas");c.width=W;c.height=H;var x=c.getContext("2d");x.drawImage(im,0,0);var D=x.getImageData(0,0,W,H).data,x0=W,y0=H,x1=-1,y1=-1;
+for(var yy=0;yy<H;yy++)for(var xx=0;xx<W;xx++)if(D[(yy*W+xx)*4+3]>20){if(xx<x0)x0=xx;if(xx>x1)x1=xx;if(yy<y0)y0=yy;if(yy>y1)y1=yy}
+if(x1<0){res();return}var p=6;x0=Math.max(0,x0-p);y0=Math.max(0,y0-p);x1=Math.min(W-1,x1+p);y1=Math.min(H-1,y1+p);
+var o=document.createElement("canvas");o.width=x1-x0+1;o.height=y1-y0+1;o.getContext("2d").drawImage(c,x0,y0,o.width,o.height,0,0,o.width,o.height);SIGT={d:o.toDataURL("image/png"),w:o.width,h:o.height}}
+catch(e){SIGT={d:src,w:im.naturalWidth||600,h:im.naturalHeight||290}}res()};im.onerror=function(){res()};im.src=src})}
 function buildPDF(){
 var J=window.jspdf.jsPDF,d=new J({unit:"mm",format:"a4"}),h=S.h||{},f=S.f||{},M=10,PW=210,CW=190,TOP=M+37,BOT=285,GRAY=[200,200,200],y=TOP,heads={};
 d.setProperties({title:"F-TE-17 - Relatório de manutenção - Chiller"});
@@ -1624,13 +1690,15 @@ var obs=String(f.obs||"").trim(),nos=[];
 CK.forEach(function(s,si){s[1].forEach(function(g){g.i.forEach(function(it){var c=S.c[si+"_"+it.n]||{};if(c.v==="n")nos.push(s[0]+" "+it.n+" - "+it.x+(c.j?": "+c.j:""))})})});
 if(nos.length)obs+=(obs?"\n\n":"")+"Itens marcados como NÃO:\n"+nos.map(function(s){return "- "+s}).join("\n");
 d.setFont("helvetica","normal");d.setFontSize(9.5);var lines=d.splitTextToSize(tx(obs),CW-6),LH=6.3;
-var ob0=y,obEnd=BOT-30,nL=Math.floor((obEnd-ob0-8)/LH);
+var SGH=SIGT?16:8.5,ob0=y,obEnd=BOT-21.5-SGH,nL=Math.floor((obEnd-ob0-8)/LH);
 d.setFillColor.apply(d,GRAY);d.setDrawColor(0);d.setLineWidth(0.3);d.rect(M,y,CW,8,"FD");d.setFont("helvetica","bold");d.setFontSize(10);d.text(tx("Observações / Comentários"),PW/2,y+5.5,{align:"center"});
 y+=8;d.setFont("helvetica","normal");d.setFontSize(9.5);d.setLineWidth(0.25);
 for(var i=0;i<nL;i++){d.line(M,y+LH,M+CW,y+LH);if(lines[i]!=null)d.text(lines[i],M+3,y+LH-1.6);y+=LH}
 d.rect(M,ob0,CW,y-ob0);var rest=lines.slice(nL);
-d.setFontSize(9.5);[["DATA DA REALIZAÇÃO DOS SERVIÇOS: ",br(f.data)],["NOME E ASSINATURA DO TÉCNICO: ",f.tecnico||""],["NOME E ASSINATURA DO RESPONSÁVEL: ",f.resp||""]].forEach(function(r){
-d.rect(M,y,CW,8.5);d.setFont("helvetica","normal");d.text(tx(r[0]),M+2,y+5.6);var w=d.getTextWidth(tx(r[0]))+1.2;d.setFont("helvetica","bold");d.text(tx(r[1]),M+2+w,y+5.6);y+=8.5});
+d.setFontSize(9.5);[["DATA DA REALIZAÇÃO DOS SERVIÇOS: ",br(f.data),8.5],["NOME E ASSINATURA DO TÉCNICO: ",SIGT?"":(f.tecnico||""),SGH,SIGT],["NOME E ASSINATURA DO RESPONSÁVEL: ",f.resp||"",8.5]].forEach(function(r){
+var rh=r[2],ty=y+rh/2+1.35;d.rect(M,y,CW,rh);d.setFont("helvetica","normal");d.setFontSize(9.5);d.text(tx(r[0]),M+2,ty);var w=d.getTextWidth(tx(r[0]))+1.2;d.setFont("helvetica","bold");d.text(tx(r[1]),M+2+w,ty);
+if(r[3]){var sg=r[3],mw=CW-4-w-2,mh=rh-2.4,k=Math.min(mw/sg.w,mh/sg.h),iw=sg.w*k,ih=sg.h*k;try{d.addImage(sg.d,"PNG",M+2+w+1,y+(rh-ih)/2,iw,ih)}catch(e){}}
+y+=rh});
 // ---------- continuação das observações (só se o texto não couber) ----------
 if(rest.length){newPage();sect("OBSERVAÇÕES / COMENTÁRIOS (CONTINUAÇÃO)");rest.forEach(function(l){if(y>BOT-8)newPage();d.setFont("helvetica","normal");d.setFontSize(9.5);d.text(l,M+3,y+4);y+=5.6})}
 pageNums();return d.output("blob")}
@@ -1639,7 +1707,7 @@ return ("F-TE-17 "+nm+(dt?" "+dt:"")).normalize("NFD").replace(/[\u0300-\u036f]/
 function pm(m){$("pdfm").textContent=m}
 document.addEventListener("click",function(e){var b=e.target.closest&&e.target.closest("#pdfb,#pdfs");if(!b)return;
 if(b.id==="pdfb"){pm("Gerando o PDF…");$("pdfa").hidden=true;
-libs().then(function(){var bl=buildPDF();LASTPDF={blob:bl,name:pname()};if(PURL)try{URL.revokeObjectURL(PURL)}catch(x){}PURL=URL.createObjectURL(bl);
+libs().then(function(){return prepSig()}).then(function(){var bl=buildPDF();LASTPDF={blob:bl,name:pname()};if(PURL)try{URL.revokeObjectURL(PURL)}catch(x){}PURL=URL.createObjectURL(bl);
 var o=$("pdfo");o.href=PURL;o.setAttribute("download",LASTPDF.name);o.hidden=!!window.claude;$("pdfa").hidden=false;pm("PDF pronto: "+LASTPDF.name)},
 function(){pm("Não consegui carregar o gerador de PDF. Verifique a internet e tente de novo.")})}
 else if(LASTPDF){var P=LASTPDF,file=null;try{file=new File([P.blob],P.name,{type:"application/pdf"})}catch(x){}
@@ -1651,7 +1719,7 @@ return as.upload(file||P.blob).then(function(r){o.href=r.url;o.removeAttribute("
 if(file&&navigator.canShare&&navigator.share){var ok=false;try{ok=navigator.canShare({files:[file]})}catch(x){}
 if(ok){navigator.share({files:[file],title:P.name}).then(function(){pm("PDF compartilhado.")},function(er){if(er&&er.name==="AbortError")return;viaLink()});return}}
 viaLink()}});
-window.__pdf={build:buildPDF,name:pname};
+window.__pdf={build:buildPDF,name:pname,prep:prepSig};
 })();
 
 </script>
