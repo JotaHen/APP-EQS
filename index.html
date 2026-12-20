@@ -809,7 +809,7 @@ details.vcard>summary{gap:10px}
 <div id="out"><textarea id="txt" readonly></textarea><div class="bar" style="margin-top:8px"><button class="pri" id="cp">Copiar texto</button></div><div id="msg" class="tx"></div></div>
 </div>
 <div id="v-hist" hidden>
-<div class="card"><b>Relatórios salvos <small id="hn"></small></b><div id="hm" class="tx" style="color:var(--mut);margin:4px 0 10px">O histórico fica disponível quando o artefato é aberto pelo link do Claude.</div><div id="hl"></div></div>
+<div class="card"><b>Relatórios salvos <small id="hn"></small></b><div id="hm" class="tx" style="color:var(--mut);margin:4px 0 10px">Carregando relatórios salvos…</div><div id="hl"></div></div>
 </div>
 <div id="v-conv" hidden>
 <div class="card">
@@ -987,9 +987,25 @@ async function addFold(){var n=($("nf").value||"").trim();if(!n||!DB)return;if(F
 async function delFold(b){var f=b.dataset.fdel;if(!b.dataset.arm){b.dataset.arm="1";b.textContent="Confirmar? Relatórios vão para Sem pasta";return}
 try{for(var i=0;i<RL.length;i++)if(RL[i].pasta===f)await setPasta(RL[i].rid,"");FOLD=FOLD.filter(function(x){return x!==f});await saveFold();if(S.pasta===f){S.pasta="";save()}loadHist()}catch(e){hmsg("Não consegui excluir a pasta.")}}
 async function saveRep(){if(!DB)return;var h=S.h,f=S.f;if(!S.id)S.id="r"+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
-try{await DB.doc(P+"/"+S.id).set({rid:S.id,nome:h.nome||"",pasta:S.pasta||"",savedAt:Date.now(),cliente:h.cliente||"",equip:h.equip||"",chiller:h.chiller||"",tipo:h.tipo||"",local:h.local||"",data:f.data||"",json:JSON.stringify(S)});save();upd();nm("Relatório salvo no histórico.");loadHist()}catch(e){nm("Não consegui salvar. Tente de novo.")}}
+try{await DB.doc(P+"/"+S.id).set({rid:S.id,nome:h.nome||"",pasta:S.pasta||"",savedAt:Date.now(),cliente:h.cliente||"",equip:h.equip||"",chiller:h.chiller||"",tipo:h.tipo||"",local:h.local||"",data:f.data||"",json:JSON.stringify(S)});save();upd();nm(LOCALDB?"Relatório salvo neste aparelho.":"Relatório salvo no histórico.");loadHist()}catch(e){nm("Não consegui salvar. Tente de novo.")}}
 async function openRep(id){try{var s=await DB.doc(P+"/"+id).get();if(!s.exists)return;S=JSON.parse(s.data().json);S.id=id;save();rh();rk();rr();upd();rf();nm("Relatório aberto. Edite e toque em Atualizar.");go("rel")}catch(e){nm("Não consegui abrir este relatório.")}}
-(async function(){var why="";try{if(!window.claude)return;var r=await Promise.all([claude.use("user"),claude.use("db")]),u=r[0],d=r[1];var id=u?await u.id():null;if(d&&id){DB=d;P="data/users/"+id;$("hm").textContent="";$("sv").hidden=false;$("pfl").hidden=false;loadHist();return}why=!d?"armazenamento":"usuário"}catch(e){why="erro"}nm("Salvar relatório indisponível agora ("+why+" não liberado nesta visualização). Feche e abra o app de novo.")})();
+/* armazenamento local (GitHub / fora do Claude): mesmos comandos do armazenamento do Claude, guardado neste aparelho */
+function LocalDB(){var K="chiller-relatorios";
+function all(){try{return JSON.parse(localStorage.getItem(K)||"{}")||{}}catch(e){return {}}}
+function put(a){localStorage.setItem(K,JSON.stringify(a))}
+function idOf(p){return String(p).split("/").pop()}
+function doc(p){var id=idOf(p);return{
+get:function(){var v=all()[id];return Promise.resolve({exists:!!v,data:function(){return v}})},
+set:function(v){return new Promise(function(res,rej){try{var a=all();a[id]=JSON.parse(JSON.stringify(v));put(a);res()}catch(e){rej(e)}})},
+update:function(v){return new Promise(function(res,rej){try{var a=all();if(!a[id])throw new Error("nao existe");for(var k in v)a[id][k]=v[k];put(a);res()}catch(e){rej(e)}})},
+delete:function(){return new Promise(function(res,rej){try{var a=all();delete a[id];put(a);res()}catch(e){rej(e)}})}}}
+function collection(){var q={o:null,l:1e9},api={orderBy:function(f,dir){q.o=[f,dir];return api},limit:function(n){q.l=n;return api},
+get:function(){var a=all(),arr=Object.keys(a).map(function(k){return a[k]});if(q.o){var f=q.o[0],sg=q.o[1]==="desc"?-1:1;arr.sort(function(x,y){return ((+x[f]||0)-(+y[f]||0))*sg})}
+return Promise.resolve({docs:arr.slice(0,q.l).map(function(v){return{data:function(){return v}}})})}};return api}
+return{doc:doc,collection:collection}}
+var LOCALDB=false;
+function useLocal(){DB=LocalDB();P="local";LOCALDB=true;$("sv").hidden=false;$("pfl").hidden=false;$("hm").textContent="Relatórios salvos neste aparelho.";loadHist()}
+(async function(){try{if(!window.claude){useLocal();return}var r=await Promise.all([claude.use("user"),claude.use("db")]),u=r[0],d=r[1];var id=u?await u.id():null;if(d&&id){DB=d;P="data/users/"+id;$("hm").textContent="";$("sv").hidden=false;$("pfl").hidden=false;loadHist();return}}catch(e){}useLocal()})();
 upd();
 rh();rk();rr();
 var VW=[["home","🏠 Tela inicial · Manuais","Home"],["rel","📋 Relatório de manutenção","Relatório – Chiller"],["conv","🔄 Conversor de pressões","🔄 Conversor de pressões"],["ptf","🌡️ Tabela P × T – Refrigerantes","🌡️ Tabela P × T"]];
