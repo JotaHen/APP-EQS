@@ -2,7 +2,7 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
-<title>Relatório de Manutenção – Chiller</title>
+<title>APP</title>
 <meta name="claude:search" content="Aplicativo de manutenção de chillers para o celular. A tela inicial reúne os manuais, fichas técnicas e catálogos oficiais de Carrier, Trane e Hitachi, com busca por modelo e filtro por tipo de documento. Também tem formulário de relatório de manutenção com checklists SIM e NÃO, relatórios salvos, conversor de pressões, tabela P×T de refrigerantes e uma área de ensino com vídeos sobre o ciclo de refrigeração, o chiller real e o uso do manifold. Visual escuro em preto, branco e cinza com detalhes em azul gelo, degradês e transições de cor, LEDs animados e painéis empilhados por marca, parecido com um painel técnico ou biblioteca de manuais de HVAC.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <link rel="manifest" href="manifest.webmanifest">
@@ -727,6 +727,14 @@ linear-gradient(var(--ice),var(--ice)) 100% 100%/14px 2px no-repeat,linear-gradi
 details.vcard{padding-top:0}
 .verr{margin:10px 0 0;padding:12px 14px;border:1px dashed rgba(var(--icer),.6);border-radius:14px;font-size:15px;line-height:1.4;color:var(--ice3)}
 .verr b{color:#fff}
+.verr{font-size:16px;background:rgba(255,110,90,.08);border-color:rgba(255,130,110,.6)}
+.vfr.miss{display:none}
+#dr .mi,#dr .mi.on{filter:none;color:var(--ice2);display:flex;align-items:center;gap:10px;font-weight:600}
+#dr .mi{background-image:linear-gradient(135deg,rgba(var(--icer),.1),rgba(var(--icer),.02));border-color:rgba(var(--icer),.3)}
+#dr .mi.on{background:linear-gradient(135deg,rgba(var(--icer),.32),rgba(var(--icer),.1));border-color:var(--ice);box-shadow:0 0 18px rgba(var(--icer),.25);animation:none}
+#dr .mi:hover{border-color:var(--ice)}
+#dr .mit{flex:0 1 auto}
+#dr .mie{flex:none;filter:grayscale(1);font-style:normal}
 details.vcard:not([open]){padding-bottom:0}
 details.vcard>summary{gap:10px}
 .vsn{flex:1;min-width:0}
@@ -973,9 +981,10 @@ var VW=[["home","🏠 Tela inicial · Manuais","Home"],["rel","📋 Relatório d
 var CURV="rel";
 VW.push(["hist","📁 Relatórios salvos","Relatórios salvos"]);
 function dro(o){$("dr").className=o?"on":"";$("ov").className=o?"on":""}
+function mil(s){var m=/^(\S+)\s+(.+)$/.exec(s);if(m&&!/[A-Za-z0-9À-ÿ]/.test(m[1]))return '<span class="mit">'+m[2]+'</span><span class="em mie">'+m[1]+'</span>';return s}
 function go(v){CURV=v;VW.forEach(function(w){$("v-"+w[0]).hidden=w[0]!==v;if(w[0]===v)$("ttl").textContent=w[2]});
 $("prog").hidden=v!=="rel";$("new").hidden=v!=="rel";
-$("dr").innerHTML='<b class="dh">Áreas do artefato</b>'+VW.map(function(w){return '<button class="mi'+(w[0]===v?" on":"")+'" data-go="'+w[0]+'">'+w[1]+'</button>'}).join("");
+$("dr").innerHTML='<b class="dh">Áreas do artefato</b>'+VW.map(function(w){return '<button class="mi'+(w[0]===v?" on":"")+'" data-go="'+w[0]+'">'+mil(w[1])+'</button>'}).join("");
 dro(0);window.scrollTo(0,0)}
 document.addEventListener("click",function(e){var t=e.target;if(!t.closest)return;
 if(t.closest("#mn")){go(CURV);dro(1);return}
@@ -1391,12 +1400,14 @@ function mmss(s){var m=Math.floor(s/60),x=s%60;return m+":"+(x<10?"0":"")+x}
 var ONC=!!window.claude;
 function vsrcs(v){return ONC?[v.src,v.f,"videos/"+v.f]:[v.f,"videos/"+v.f,v.src]}
 function psrcs(v){return ONC?[v.po,v.pf,"videos/"+v.pf]:[v.pf,"videos/"+v.pf,v.po]}
+function probe(l,cb){if(ONC){cb(l[0]);return}var i=0;(function n(){if(i>=l.length){cb(null);return}var u=l[i++];try{fetch(u,{method:"HEAD",cache:"no-store"}).then(function(r){if(r.ok&&!/text\/html/i.test(r.headers.get("content-type")||""))cb(u);else n()},n)}catch(e){n()}})()}
 function pickImg(l,cb){var i=0;(function n(){if(i>=l.length){cb(null);return}var u=l[i++],im=new Image();im.onload=function(){cb(u)};im.onerror=n;im.src=u})()}
 $("edu-n").textContent=VIDS.length===1?"1 vídeo":VIDS.length+" vídeos";
-function card(v){return '<details class="card vcard" data-dk="vid-'+v.id+'"'+(VOPEN?' open':'')+'><summary><span class="vsn">Vídeo '+v.n+' · '+esc(v.th)+'</span><span class="vdu">'+v.dur+'</span></summary><h3 class="vt">'+esc(v.t)+'</h3><p class="tx vd">'+esc(v.d)+'</p><div class="vtags">'+v.tags.map(function(t){return '<span class="vtag">'+esc(t)+'</span>'}).join("")+'</div><div class="vfr"><video id="vid-'+v.id+'" controls playsinline webkit-playsinline preload="metadata">'+vsrcs(v).map(function(u){return '<source src="'+u+'" type="video/mp4">'}).join("")+'</video></div><div class="verr" id="verr-'+v.id+'" hidden>Não consegui carregar este vídeo. Confira se o arquivo <b>'+v.f+'</b> foi enviado para o GitHub, na mesma pasta do index.html.</div><h4>Capítulos</h4><div class="chp">'+v.ch.map(function(c){return '<button class="chb" data-vs="'+v.id+'" data-ts="'+c[0]+'"><span>'+mmss(c[0])+'</span>'+esc(c[1])+'</button>'}).join("")+'</div></details>'}
+function card(v){return '<details class="card vcard" data-dk="vid-'+v.id+'"'+(VOPEN?' open':'')+'><summary><span class="vsn">Vídeo '+v.n+' · '+esc(v.th)+'</span><span class="vdu">'+v.dur+'</span></summary><h3 class="vt">'+esc(v.t)+'</h3><p class="tx vd">'+esc(v.d)+'</p><div class="vtags">'+v.tags.map(function(t){return '<span class="vtag">'+esc(t)+'</span>'}).join("")+'</div><div class="vfr"><video id="vid-'+v.id+'" controls playsinline webkit-playsinline preload="metadata"></video></div><div class="verr" id="verr-'+v.id+'" hidden><b>Vídeo não encontrado.</b> O arquivo <b>'+v.f+'</b> não está no GitHub. Envie esse arquivo para a mesma pasta do index.html e abra o app de novo.</div><h4>Capítulos</h4><div class="chp">'+v.ch.map(function(c){return '<button class="chb" data-vs="'+v.id+'" data-ts="'+c[0]+'"><span>'+mmss(c[0])+'</span>'+esc(c[1])+'</button>'}).join("")+'</div></details>'}
 document.addEventListener("click",function(e){var b=e.target.closest&&e.target.closest(".chb");if(!b)return;var vd=$("vid-"+b.dataset.vs);if(!vd)return;try{vd.currentTime=+b.dataset.ts}catch(x){}var p=vd.play();if(p&&p.catch)p.catch(function(){})});
 function bind(v){var vd=$("vid-"+v.id);pickImg(psrcs(v),function(u){if(u)vd.poster=u});
-var ss=vd.querySelectorAll("source"),ver=function(){var e=$("verr-"+v.id);if(e)e.hidden=false};if(ss.length)ss[ss.length-1].addEventListener("error",ver);vd.addEventListener("error",ver);
+var ver=function(){var e=$("verr-"+v.id);if(e)e.hidden=false;if(vd.parentNode)vd.parentNode.classList.add("miss")};vd.addEventListener("error",ver);
+probe(vsrcs(v),function(u){if(u){vd.src=u;try{vd.load()}catch(x){}}else ver()});
 vd.addEventListener("timeupdate",function(){var t=vd.currentTime,a=0;v.ch.forEach(function(c,i){if(t>=c[0]-0.2)a=i});document.querySelectorAll('.chb[data-vs="'+v.id+'"]').forEach(function(b,i){b.classList.toggle("on",i===a)})});
 vd.addEventListener("play",function(){document.querySelectorAll("#v-edu video").forEach(function(o){if(o!==vd)o.pause()})})}
 function red(){var m=document.documentElement.dataset.mo;return m==="reduced"||(m!=="full"&&matchMedia("(prefers-reduced-motion:reduce)").matches)}
@@ -1440,7 +1451,9 @@ es.addEventListener("click",function(e){if(vsw){vsw=false;return}var el=e.target
 VIDS.forEach(function(v){var el=VC[v.id];el.addEventListener("pointerenter",function(e){if(e.pointerType==="mouse"&&el.dataset.p==="0")vpeek(el,true)});el.addEventListener("pointerleave",function(e){if(e.pointerType==="mouse")vpeek(el,false)})});
 es.addEventListener("keydown",function(e){if(e.key==="ArrowLeft"){e.preventDefault();vnext()}else if(e.key==="ArrowRight"){e.preventDefault();vprev()}else if((e.key==="Enter"||e.key===" ")&&e.target.classList&&e.target.classList.contains("pn")){e.preventDefault();if(e.target.dataset.p==="0")vopen();else vfront(e.target.dataset.v)}});
 vlay();vshow();
-try{if(!ONC&&"serviceWorker" in navigator&&location.protocol==="https:")navigator.serviceWorker.register("sw.js")}catch(e){}
+try{if(!ONC&&"serviceWorker" in navigator&&location.protocol==="https:"){var SWC=navigator.serviceWorker;
+if(SWC.controller&&/\/sw\.js$/.test(SWC.controller.scriptURL)){SWC.getRegistrations().then(function(rs){return Promise.all(rs.map(function(r){return r.unregister()}))}).then(function(){try{if(!sessionStorage.getItem("sw-old-off")){sessionStorage.setItem("sw-old-off","1");location.reload()}}catch(e){}})}
+else SWC.register("sw-v4.js").catch(function(){})}}catch(e){}
 VW.push(["edu","🎓 Ensino · Vídeos","Ensino"]);
 var _g=go;go=function(v){_g(v);if(v!=="edu")document.querySelectorAll("#v-edu video").forEach(function(x){x.pause()})};
 })();
