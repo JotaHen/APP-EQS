@@ -1762,20 +1762,42 @@ function hasData(keys,src){return keys.some(function(k){var v=(src||{})[k];retur
 function fanHas(fv){var ks=[];for(var li=0;li<6;li++)ks.push(fk(3,li,fv));return hasData(ks,S.r)}
 function fanTable(fv,title){var fb=[];[["Corrente",0],["Tensão",3]].forEach(function(g){["R - S","R - T","S - T"].forEach(function(sub,k){var row=[];if(k===0)row.push({content:tx(g[0]),rowSpan:3,styles:{halign:"center",valign:"middle"}});row.push(sub);fb.push(row.concat(vals(fk(3,g[1]+k,fv))))})});
 tbl({head:[[{content:tx(title),colSpan:2}].concat(CIR)],body:fb,columnStyles:{0:{cellWidth:50},1:{cellWidth:24},2:{cellWidth:29},3:{cellWidth:29},4:{cellWidth:29},5:{cellWidth:29}},styles:{fontSize:9,minCellHeight:5.6,cellPadding:{top:0.6,bottom:0.6,left:1.6,right:1.6}}})}
+/* ventiladores lado a lado: duas tabelas de meia largura na mesma altura */
+var FHW=(CW-4)/2;
+function fanHalf(fv,title,left,y0){var fb=[];[["Corrente",0],["Tensão",3]].forEach(function(g){["R - S","R - T","S - T"].forEach(function(sub,k){var row=[];if(k===0)row.push({content:tx(g[0]),rowSpan:3,styles:{halign:"center",valign:"middle"}});row.push(sub);fb.push(row.concat(vals(fk(3,g[1]+k,fv))))})});
+var c={};for(var k in base)c[k]=base[k];
+c.head=[[{content:tx(title),colSpan:6,styles:{halign:"center"}}],[{content:"",colSpan:2}].concat(CIR)];c.body=fb;c.startY=y0;c.pageBreak="avoid";
+c.margin={left:left,right:M+CW-(left-M)-FHW,top:TOP,bottom:12};
+c.columnStyles={0:{cellWidth:19},1:{cellWidth:13},2:{cellWidth:(FHW-32)/4},3:{cellWidth:(FHW-32)/4},4:{cellWidth:(FHW-32)/4},5:{cellWidth:(FHW-32)/4}};
+var st={};for(var a in base.styles)st[a]=base.styles[a];st.fontSize=8.5;st.minCellHeight=5.6;st.cellPadding={top:0.6,bottom:0.6,left:1.2,right:1.2};c.styles=st;
+d.autoTable(c);return d.lastAutoTable.finalY}
+/* ventiladores: todos numa tabela só, um ao lado do outro, como as bombas */
+function fanAll(fans){var cols=[];fans.forEach(function(fv){[0,1,2,3].forEach(function(c){for(var li=0;li<6;li++){var v=(S.r||{})[fk(3,li,fv)]||[];if(String(v[c]||"").trim()){cols.push([fv,c]);return}}})});
+if(!cols.length)return;
+var gs=[];[["Corrente",0],["Tensão",3]].forEach(function(g){if(cols.some(function(x){for(var k=0;k<3;k++){if(String(((S.r||{})[fk(3,g[1]+k,x[0])]||[])[x[1]]||"").trim())return true}return false}))gs.push(g)});
+for(var p=0;p<cols.length;p+=8){var part=cols.slice(p,p+8),lw=part.length>6?40:50,sw=part.length>6?18:24,cw=(CW-lw-sw)/part.length;
+var h1=[{content:tx("VENTILADORES DO CONDENSADOR"),colSpan:2,styles:{valign:"middle"}}].concat(part.map(function(x){var two=cols.filter(function(z){return z[0]===x[0]}).length>1;return "VENT. "+String(x[0]+1).padStart(2,"0")+(two?" ("+CIR[x[1]]+")":"")}));
+var fb=[];gs.forEach(function(g){["R - S","R - T","S - T"].forEach(function(sub,k){var row=[];if(k===0)row.push({content:tx(g[0]),rowSpan:3,styles:{halign:"center",valign:"middle"}});row.push(sub);
+part.forEach(function(x){row.push({content:tx(((S.r||{})[fk(3,g[1]+k,x[0])]||[])[x[1]]||""),styles:{halign:"center"}})});fb.push(row)})});
+var cst={0:{cellWidth:lw},1:{cellWidth:sw}};part.forEach(function(x,i){cst[2+i]={cellWidth:cw}});
+if(y+50>BOT)newPage();
+tbl({head:[h1],body:fb,columnStyles:cst,pageBreak:"avoid",styles:{fontSize:part.length>6?8:9,minCellHeight:5.6,cellPadding:{top:0.6,bottom:0.6,left:1.2,right:1.2}}})}}
+function fanPairs(list){for(var i=0;i<list.length;i+=2){if(y+50>BOT)newPage();var y0=y,f1=fanHalf(list[i][0],list[i][1],M,y0),f2=f1;
+if(list[i+1])f2=fanHalf(list[i+1][0],list[i+1][1],M+FHW+4,y0);y=Math.max(f1,f2)+5}}
+function fanName(fv){return "VENTILADOR DO CONDENSADOR "+String(fv+1).padStart(2,"0")}
 var extra=[];for(var fv0=1;fv0<NV;fv0++)if(fanHas(fv0))extra.push(fv0);
-var multi=extra.length>0,e1=multi?extra.shift():null;
+var multi=extra.length>0,e1=multi?extra.shift():null;var ALLF=[];for(var q=0;q<NV;q++)if(fanHas(q))ALLF.push(q);extra=ALLF;
 var pumps=PUMPS().map(function(p,ci){var ks=[];for(var li=0;li<6;li++)ks.push(ci+"_"+li);return {n:p,ci:ci,has:hasData(ks,S.b)}}).filter(function(p){return p.has});
 // ---------- medições complementares (bombas e ventiladores extras): antes da folha final ----------
 if(extra.length||pumps.length){newPage();sect("MEDIÇÕES COMPLEMENTARES");
-extra.forEach(function(fv){fanTable(fv,"VENTILADOR DO CONDENSADOR "+String(fv+1).padStart(2,"0"))});
+fanAll(ALLF);
 if(pumps.length){if(y>BOT-15)newPage();d.setFont("helvetica","normal");d.setFontSize(9);d.text(tx("Tipo de condensação da CAG: "+(pc()==="agua"?"condensação a água":"condensação a ar")),M,y+3);y+=6;}
 pumps.forEach(function(p){var pb=[];[["Tensão",["R - S","R - T","S - T"],0],["Corrente",["R","S","T"],3]].forEach(function(g){g[1].forEach(function(sub,k){var row=[];if(k===0)row.push({content:tx(g[0]),rowSpan:3,styles:{halign:"center",valign:"middle"}});row.push(sub);
 var v=(S.b||{})[p.ci+"_"+(g[2]+k)]||[];for(var m=0;m<3;m++)row.push({content:tx(v[m]||""),styles:{halign:"center"}});pb.push(row)})});
 tbl({head:[[{content:tx(p.n.toUpperCase()),colSpan:2},"MOTOR 01","MOTOR 02","MOTOR 03"]],body:pb,columnStyles:{0:{cellWidth:50},1:{cellWidth:24},2:{cellWidth:38.66},3:{cellWidth:38.67},4:{cellWidth:38.67}},styles:{fontSize:9,minCellHeight:5.6,cellPadding:{top:0.6,bottom:0.6,left:1.6,right:1.6}}})})}
 // ---------- folha final: ventilador do condensador, observações e assinaturas ----------
 newPage();
-fanTable(0,multi?"VENTILADOR DO CONDENSADOR 01":"VENTILADOR DO CONDENSADOR");
-if(multi)fanTable(e1,"VENTILADOR DO CONDENSADOR "+String(e1+1).padStart(2,"0"));
+if(!ALLF.length)fanTable(0,"VENTILADOR DO CONDENSADOR");
 var obs=String(f.obs||"").trim(),nos=[];
 CK.forEach(function(s,si){s[1].forEach(function(g){g.i.forEach(function(it){var c=S.c[si+"_"+it.n]||{};if(c.v==="n")nos.push(s[0]+" "+it.n+" - "+it.x+(c.j?": "+c.j:""))})})});
 if(nos.length)obs+=(obs?"\n\n":"")+"Itens marcados como NÃO:\n"+nos.map(function(s){return "- "+s}).join("\n");
@@ -1792,15 +1814,21 @@ y+=rh});
 // ---------- continuação das observações (só se o texto não couber) ----------
 if(rest.length){newPage();sect("OBSERVAÇÕES / COMENTÁRIOS (CONTINUAÇÃO)");rest.forEach(function(l){if(y>BOT-8)newPage();d.setFont("helvetica","normal");d.setFontSize(9.5);d.text(l,M+3,y+4);y+=5.6})}
 pageNums();return d.output("blob")}
-function pname(){var h=S.h||{},nm=(h.nome||((h.equip||"Chiller")+" "+(h.chiller||""))).trim(),dt=br((S.f||{}).data).replace(/\//g,"-");
-return ("F-TE-17 "+nm+(dt?" "+dt:"")).normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^A-Za-z0-9 ._-]/g,"").replace(/\s+/g," ").trim()+".pdf"}
+function pname(){var h=S.h||{},nm=(h.nome||((h.equip||"Chiller")+" "+(h.chiller||""))).trim(),dt=br((S.f||{}).data).replace(/\//g,"-"),n=new Date(),p2=function(x){return(x<10?"0":"")+x};
+if(!dt)dt=p2(n.getDate())+"-"+p2(n.getMonth()+1)+"-"+n.getFullYear();
+return ("F-TE-17 "+nm+" "+dt+" "+p2(n.getHours())+"h"+p2(n.getMinutes())).normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^A-Za-z0-9 ._-]/g,"").replace(/\s+/g," ").trim()+".pdf"}
 function pm(m){$("pdfm").textContent=m}
+/* o PDF pronto vale só para o relatório do jeito que estava ao gerar: abriu outro, criou novo ou editou, ele sai */
+function pst(){try{return JSON.stringify(S)}catch(e){return""}}
+function pold(){if(LASTPDF&&LASTPDF.st!==pst()){LASTPDF=null;$("pdfa").hidden=true;$("pdfo").hidden=true;$("pdfo").removeAttribute("href");pm("");return true}return false}
+setInterval(function(){if(LASTPDF&&!$("pdfa").hidden)pold()},1200);
 document.addEventListener("click",function(e){var b=e.target.closest&&e.target.closest("#pdfb,#pdfs");if(!b)return;
 if(b.id==="pdfb"){pm("Gerando o PDF…");$("pdfa").hidden=true;
-libs().then(function(){return prepSig()}).then(function(){var bl=buildPDF();LASTPDF={blob:bl,name:pname()};if(PURL)try{URL.revokeObjectURL(PURL)}catch(x){}PURL=URL.createObjectURL(bl);
+libs().then(function(){return prepSig()}).then(function(){var bl=buildPDF();LASTPDF={blob:bl,name:pname(),st:pst()};if(PURL)try{URL.revokeObjectURL(PURL)}catch(x){}PURL=URL.createObjectURL(bl);
 var o=$("pdfo");o.href=PURL;o.setAttribute("download",LASTPDF.name);o.hidden=!!window.claude;$("pdfa").hidden=false;pm("PDF pronto: "+LASTPDF.name)},
 function(){pm("Não consegui carregar o gerador de PDF. Verifique a internet e tente de novo.")})}
-else if(LASTPDF){var P=LASTPDF,file=null;try{file=new File([P.blob],P.name,{type:"application/pdf"})}catch(x){}
+else if(pold()||!LASTPDF){pm("O relatório mudou desde que o PDF foi gerado. Toque em Exportar PDF de novo.")}
+else{var P=LASTPDF,file=null;try{file=new File([P.blob],P.name,{type:"application/pdf"})}catch(x){}
 function viaLink(){var o=$("pdfo");
 if(!window.claude){o.hidden=false;o.click();return}
 pm("Preparando o PDF…");
