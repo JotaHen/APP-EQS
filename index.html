@@ -833,7 +833,7 @@ details.vcard>summary{gap:10px}
 <div id="pp"></div>
 <div id="rd"></div>
 <details><summary>Fechamento</summary><div class="grid" id="ft"></div></details>
-<label id="pfl" hidden>Salvar na pasta<select id="pfs" data-pf="1"></select></label>
+<label id="pfl" hidden>Salvar na pasta<select id="pfs" data-pf="1"></select></label><div id="pfn" class="grid" hidden style="grid-template-columns:1fr auto;margin-top:6px"><input id="pfni" placeholder="Nome da nova pasta" maxlength="60"><button id="pfnb">Criar pasta</button></div>
 <div class="bar"><button class="pri" id="sv" hidden>Salvar relatório</button><button class="pri" id="gen">Gerar texto do relatório</button></div><div id="sm" class="tx"></div>
 <div class="bar"><button class="pri" id="pdfb">Exportar PDF (F-TE-17)</button></div><div id="pdfm" class="tx"></div>
 <div class="bar" id="pdfa" hidden><button class="pri" id="pdfs">Salvar ou compartilhar PDF</button><a id="pdfo" class="pdfo" target="_blank" rel="noopener" hidden>Abrir PDF</a></div>
@@ -1062,7 +1062,7 @@ else if(d.j){S.c[d.j].j=e.target.value}
 else if(d.r){var a=S.r[d.r]=S.r[d.r]||[];a[+d.c]=e.target.value}
 else if(d.n){S.n=+e.target.value;rr()}
 else if(d.nv){S.nv=+e.target.value;rr()}
-else if(d.pf){S.pasta=e.target.value}
+else if(d.pf){if(e.target.value==="__new"){e.target.value=S.pasta||"";$("pfn").hidden=false;$("pfni").focus();return}S.pasta=e.target.value}
 else if(d.mv){if(e.target.value!=="__")moveRep(d.mv,e.target.value)}
 else if(d.b){var ab=S.b[d.b]=S.b[d.b]||[];ab[+d.c]=e.target.value}
 else if(d.p){S.p[d.p]=e.target.value;rk()}
@@ -1074,7 +1074,7 @@ else if(b.id==="new"){if(b.dataset.arm){clearTimeout(b._t);S=fresh();try{localSt
 else if(d.open){openRep(d.open)}
 else if(d.hdel){if(b.dataset.arm){b.dataset.arm="";DB.doc(P+"/"+d.hdel).delete().then(function(){if(S.id===d.hdel){S.id=null;save();upd()}hmsg("Relatório excluído.");loadHist()},function(){hmsg("Não consegui excluir. Tente de novo.")})}else{b.dataset.arm="1";b.textContent="Confirmar?";setTimeout(function(){if(b.isConnected&&b.dataset.arm){b.dataset.arm="";b.textContent="Excluir"}},4000)}}
 else if(b.id==="sv"){saveRep()}
-else if(b.id==="addf"){addFold()}
+else if(b.id==="addf"){addFold()} else if(b.id==="pfnb"){newFoldRel()}
 else if(d.fdel){delFold(b)}
 else if(b.id==="gen"){$("txt").value=build();$("out").className="on";$("msg").textContent="";$("out").scrollIntoView()}
 else if(b.id==="cp"){var t=$("txt");t.select();var ok=false;try{ok=document.execCommand("copy")}catch(x){}
@@ -1087,7 +1087,7 @@ var RL=[],FOLD=[];
 function hmsg(m){var e=$("hm");if(e)e.textContent=m}
 function fl(){return FOLD.slice().sort(function(a,b){return a.localeCompare(b,"pt-BR")})}
 function rf(){var s=$("pfs");if(!s)return;var fs=fl();if(S.pasta&&fs.indexOf(S.pasta)<0)fs.push(S.pasta);
-s.innerHTML='<option value="">Sem pasta</option>'+fs.map(function(f){return '<option value="'+esc(f)+'"'+(S.pasta===f?" selected":"")+'>📁 '+esc(f)+'</option>'}).join("")}
+s.innerHTML='<option value="">Sem pasta</option>'+fs.map(function(f){return '<option value="'+esc(f)+'"'+(S.pasta===f?" selected":"")+'>📁 '+esc(f)+'</option>'}).join("")+'<option value="__new">＋ Nova pasta…</option>'}
 function mvo(cur){return '<option value="__">Mover para…</option>'+(cur?'<option value="">Sem pasta</option>':'')+fl().filter(function(f){return f!==cur}).map(function(f){return '<option value="'+esc(f)+'">📁 '+esc(f)+'</option>'}).join("")}
 function hi(d){return '<div class="hi"><div class="tx"><b>'+esc(d.nome||((d.equip||"Chiller")+" "+(d.chiller||"")))+'</b> · '+esc(d.cliente||"")+'<br><small>'+esc(br(d.data)+" · "+(d.tipo||"")+(d.local?" · "+d.local:""))+'</small></div><button data-open="'+esc(d.rid)+'">Abrir</button><button data-hdel="'+esc(d.rid)+'">Excluir</button><select class="mv" data-mv="'+esc(d.rid)+'" aria-label="Mover para pasta">'+mvo(d.pasta||"")+'</select></div>'}
 function rhl(){var fs=fl(),by={};RL.forEach(function(d){var p=d.pasta||"";(by[p]=by[p]||[]).push(d)});
@@ -1100,10 +1100,17 @@ async function loadHist(){try{var q=await DB.collection(P).orderBy("savedAt","de
 var rl=[],fs=[];q.docs.forEach(function(s){var d=s.data();if(d.rid==="_pastas"){try{fs=JSON.parse(d.lista||"[]")}catch(e){}}else if(d.rid==="_assin"){if(!SGW)MYSIG=d.img||""}else rl.push(d)});
 FOLD=fs;rl.forEach(function(d){if(d.pasta&&FOLD.indexOf(d.pasta)<0)FOLD.push(d.pasta)});RL=rl;
 $("hn").textContent="("+rl.length+")";rhl();rf();rs();sigUI();bkUI()}catch(e){$("hl").textContent="Não consegui carregar o histórico."}}
-async function saveFold(){try{await DB.doc(P+"/_pastas").set({rid:"_pastas",savedAt:9e15,lista:JSON.stringify(FOLD)})}catch(e){hmsg("Não consegui salvar a pasta.")}}
+async function saveFold(){for(var t=0;t<2;t++){try{await DB.doc(P+"/_pastas").set({rid:"_pastas",savedAt:9e15,lista:JSON.stringify(FOLD)});return true}catch(e){}}hmsg("Não consegui salvar a pasta. Verifique a internet e tente de novo.");return false}
+/* cria a pasta (no Histórico ou no Relatório); devolve o nome usado ou "" */
+async function mkFold(n,msg){n=String(n||"").replace(/\s+/g," ").trim();if(!n){msg("Digite o nome da pasta e toque em Criar pasta.");return ""}
+if(!DB){msg("Os relatórios ainda estão carregando. Tente de novo em instantes.");return ""}
+var ex=FOLD.filter(function(f){return f.toLowerCase()===n.toLowerCase()})[0];if(ex){msg("A pasta "+ex+" já existe.");return ex}
+FOLD.push(n);if(!(await saveFold())){FOLD=FOLD.filter(function(f){return f!==n});msg("Não consegui criar a pasta. Verifique a internet e tente de novo.");return ""}
+msg("Pasta "+n+" criada.");return n}
+async function newFoldRel(){var n=await mkFold($("pfni").value,nm);if(!n){$("pfni").focus();return}S.pasta=n;save();rf();$("pfni").value="";$("pfn").hidden=true;nm("Pasta "+n+" pronta. O relatório será salvo nela.");loadHist()}
 async function setPasta(id,p){var r=DB.doc(P+"/"+id),s=await r.get();if(!s.exists)throw new Error("nao existe");var j=JSON.parse(s.data().json);j.pasta=p;await r.update({pasta:p,json:JSON.stringify(j)})}
 async function moveRep(id,p){try{await setPasta(id,p);if(S.id===id){S.pasta=p;save();rf()}hmsg(p?"Relatório movido para a pasta "+p+".":"Relatório movido para Sem pasta.");loadHist()}catch(e){hmsg("Não consegui mover o relatório. Tente de novo.")}}
-async function addFold(){var n=($("nf").value||"").trim();if(!n||!DB)return;if(FOLD.indexOf(n)>=0){hmsg("Essa pasta já existe.");return}FOLD.push(n);await saveFold();hmsg("Pasta criada.");loadHist()}
+async function addFold(){var n=await mkFold($("nf").value,hmsg);if(!n){var i=$("nf");if(i)i.focus();return}var m=$("hm").textContent;await loadHist();hmsg(m)}
 async function delFold(b){var f=b.dataset.fdel;if(!b.dataset.arm){b.dataset.arm="1";b.textContent="Confirmar? Relatórios vão para Sem pasta";setTimeout(function(){if(b.isConnected&&b.dataset.arm){b.dataset.arm="";b.textContent="Excluir pasta"}},4000);return}b.dataset.arm="";
 try{for(var i=0;i<RL.length;i++)if(RL[i].pasta===f)await setPasta(RL[i].rid,"");FOLD=FOLD.filter(function(x){return x!==f});await saveFold();if(S.pasta===f){S.pasta="";save()}loadHist()}catch(e){hmsg("Não consegui excluir a pasta.")}}
 
@@ -1193,7 +1200,7 @@ function useLocal(){try{navigator.storage&&navigator.storage.persist&&navigator.
 (async function(){try{if(!window.claude){useLocal();return}var r=await Promise.all([claude.use("user"),claude.use("db")]),u=r[0],d=r[1];var id=u?await u.id():null;if(d&&id){DB=d;P="data/users/"+id;sgWatch();$("hm").textContent="";$("sv").hidden=false;$("pfl").hidden=false;loadHist();return}}catch(e){}useLocal()})();
 upd();
 rh();rk();rr();
-document.addEventListener("keydown",function(e){if(e.key==="Enter"&&e.target&&e.target.id==="nf"){e.preventDefault();addFold()}else if(e.key==="Escape"&&$("dr").className==="on"){dro(0)}});
+document.addEventListener("keydown",function(e){if(e.key==="Enter"&&e.target&&e.target.id==="nf"){e.preventDefault();addFold()}else if(e.key==="Enter"&&e.target&&e.target.id==="pfni"){e.preventDefault();newFoldRel()}else if(e.key==="Escape"&&$("dr").className==="on"){dro(0)}});
 var VW=[["home","🏠 Tela inicial · Manuais","Home"],["rel","📋 Relatório de manutenção","Relatório – Chiller"],["conv","🔄 Conversor de pressões","🔄 Conversor de pressões"],["ptf","🌡️ Tabela P × T – Refrigerantes","🌡️ Tabela P × T"]];
 var CURV="rel";
 VW.push(["hist","📁 Relatórios salvos","Relatórios salvos"]);
