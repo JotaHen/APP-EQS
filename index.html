@@ -784,6 +784,8 @@ details.vcard>summary{gap:10px}
 #ho-top .kk span:last-child{white-space:normal;text-align:right;flex:1 1 auto}
 .tl b{overflow-wrap:anywhere;-webkit-hyphens:auto;hyphens:auto}
 @media (max-width:360px){.tl b{font-size:12px}.tl{padding:9px}}
+#bks.bkw{color:#ffd166;font-weight:600}
+#bkm{margin-top:8px;color:var(--ice3,#9fd0ff)}#bkm:empty{display:none}
 </style>
 </head>
 <body>
@@ -840,6 +842,12 @@ details.vcard>summary{gap:10px}
 </div>
 <div id="v-hist" hidden>
 <div class="card"><b>Relatórios salvos <small id="hn"></small></b><div id="hm" class="tx" style="color:var(--mut);margin:4px 0 10px">Carregando relatórios salvos…</div><div id="hl"></div></div>
+<div class="card" id="bk"><b>Backup dos relatórios</b>
+<div class="tx" style="color:var(--mut);margin:4px 0 8px">Salva num arquivo todos os relatórios, as pastas e a sua assinatura. Guarde o arquivo no iCloud, no Drive ou no WhatsApp. Se trocar de celular, reinstalar o app ou limpar o navegador, toque em Restaurar backup e escolha o arquivo.</div>
+<div id="bks" class="tx" style="margin-bottom:8px"></div>
+<div class="bar"><button id="bkx">Exportar backup</button><button id="bki">Restaurar backup</button></div>
+<input type="file" id="bkf" accept=".json,application/json,text/plain" hidden>
+<div id="bkm" class="msg" role="status" aria-live="polite"></div></div>
 </div>
 <div id="v-conv" hidden>
 <div class="card">
@@ -1092,15 +1100,56 @@ $("hl").innerHTML=h}
 async function loadHist(){try{var q=await DB.collection(P).orderBy("savedAt","desc").limit(200).get();
 var rl=[],fs=[];q.docs.forEach(function(s){var d=s.data();if(d.rid==="_pastas"){try{fs=JSON.parse(d.lista||"[]")}catch(e){}}else if(d.rid==="_assin"){if(!SGW)MYSIG=d.img||""}else rl.push(d)});
 FOLD=fs;rl.forEach(function(d){if(d.pasta&&FOLD.indexOf(d.pasta)<0)FOLD.push(d.pasta)});RL=rl;
-$("hn").textContent="("+rl.length+")";rhl();rf();rs();sigUI()}catch(e){$("hl").textContent="Não consegui carregar o histórico."}}
+$("hn").textContent="("+rl.length+")";rhl();rf();rs();sigUI();bkUI()}catch(e){$("hl").textContent="Não consegui carregar o histórico."}}
 async function saveFold(){try{await DB.doc(P+"/_pastas").set({rid:"_pastas",savedAt:9e15,lista:JSON.stringify(FOLD)})}catch(e){hmsg("Não consegui salvar a pasta.")}}
 async function setPasta(id,p){var r=DB.doc(P+"/"+id),s=await r.get();if(!s.exists)throw new Error("nao existe");var j=JSON.parse(s.data().json);j.pasta=p;await r.update({pasta:p,json:JSON.stringify(j)})}
 async function moveRep(id,p){try{await setPasta(id,p);if(S.id===id){S.pasta=p;save();rf()}hmsg(p?"Relatório movido para a pasta "+p+".":"Relatório movido para Sem pasta.");loadHist()}catch(e){hmsg("Não consegui mover o relatório. Tente de novo.")}}
 async function addFold(){var n=($("nf").value||"").trim();if(!n||!DB)return;if(FOLD.indexOf(n)>=0){hmsg("Essa pasta já existe.");return}FOLD.push(n);await saveFold();hmsg("Pasta criada.");loadHist()}
 async function delFold(b){var f=b.dataset.fdel;if(!b.dataset.arm){b.dataset.arm="1";b.textContent="Confirmar? Relatórios vão para Sem pasta";setTimeout(function(){if(b.isConnected&&b.dataset.arm){b.dataset.arm="";b.textContent="Excluir pasta"}},4000);return}b.dataset.arm="";
 try{for(var i=0;i<RL.length;i++)if(RL[i].pasta===f)await setPasta(RL[i].rid,"");FOLD=FOLD.filter(function(x){return x!==f});await saveFold();if(S.pasta===f){S.pasta="";save()}loadHist()}catch(e){hmsg("Não consegui excluir a pasta.")}}
+
+/* ===== backup em arquivo ===== */
+var BKK="chiller-ultimo-backup";
+function bkLast(){try{return +localStorage.getItem(BKK)||0}catch(e){return 0}}
+function bkPend(){var t=bkLast();return (RL||[]).filter(function(d){return (+d.savedAt||0)>t}).length}
+function bkMsg(m){$("bkm").textContent=m}
+function bkUI(){var e=$("bks");if(!e)return;var t=bkLast(),n=bkPend(),tot=(RL||[]).length;
+if(!tot){e.textContent="Ainda não há relatórios salvos para o backup.";e.className="tx";return}
+var d=t?new Date(t):null,txt=d?"Último backup neste aparelho: "+d.toLocaleDateString("pt-BR")+" às "+d.toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"})+". ":"Nenhum backup feito neste aparelho ainda. ";
+txt+=n?(n===1?"1 relatório ainda não está no backup.":n+" relatórios ainda não estão no backup."):"Todos os relatórios estão no backup.";
+e.textContent=txt;e.className="tx"+(LOCALDB&&n>=5?" bkw":"")}
+function bkName(){var d=new Date(),p=function(x){return (x<10?"0":"")+x};return "Backup relatorios chiller "+p(d.getDate())+"-"+p(d.getMonth()+1)+"-"+d.getFullYear()+" "+p(d.getHours())+"h"+p(d.getMinutes())+".json"}
+async function bkExport(){if(!DB)return;bkMsg("Preparando o backup…");
+var q,docs;try{q=await DB.collection(P).orderBy("savedAt","desc").limit(1000).get();docs=q.docs.map(function(x){return x.data()}).filter(function(d){return d&&d.rid})}catch(e){bkMsg("Não consegui ler os relatórios para o backup. Tente de novo.");return}
+var n=docs.filter(function(d){return d.rid.charAt(0)!=="_"}).length;
+if(!n){bkMsg("Ainda não há relatórios salvos para o backup.");return}
+var data=JSON.stringify({app:"chiller-f-te-17",tipo:"backup",versao:1,criado:new Date().toISOString(),relatorios:n,docs:docs}),name=bkName(),blob=new Blob([data],{type:"application/json"});
+function ok(){try{localStorage.setItem(BKK,String(Date.now()))}catch(e){}bkUI();bkMsg("Backup salvo com "+n+(n===1?" relatório":" relatórios")+": "+name)}
+function viaLink(){var u=URL.createObjectURL(blob),a=document.createElement("a");a.href=u;a.download=name;document.body.appendChild(a);a.click();setTimeout(function(){URL.revokeObjectURL(u);a.remove()},4000);ok()}
+if(window.claude){try{var dl=await claude.use("downloads");if(dl){try{await dl.save({filename:name,data:blob});ok()}catch(er){var c=er&&er.code;bkMsg(c==="declined"?"Backup cancelado.":c==="host_unavailable"?"Este app do Claude não salva arquivos. Abra no navegador ou no computador para exportar.":"Não consegui salvar o backup. Tente de novo.")}return}}catch(e){}}
+var file=null;try{file=new File([blob],name,{type:"application/json"})}catch(e){}
+var touch=false;try{touch=matchMedia("(pointer:coarse)").matches}catch(e){}
+if(touch&&file&&navigator.canShare&&navigator.share){var can=false;try{can=navigator.canShare({files:[file]})}catch(e){}
+if(can){try{await navigator.share({files:[file],title:name});ok()}catch(er){if(er&&er.name==="AbortError"){bkMsg("Backup cancelado.");return}viaLink()}return}}
+viaLink()}
+async function bkImport(f){if(!f||!DB)return;bkMsg("Lendo o arquivo…");
+var txt;try{txt=await f.text()}catch(e){txt=await new Promise(function(res){var r=new FileReader();r.onload=function(){res(r.result)};r.onerror=function(){res("")};r.readAsText(f)})}
+var b;try{b=JSON.parse(txt)}catch(e){bkMsg("Esse arquivo não é um backup do app.");return}
+if(!b||b.app!=="chiller-f-te-17"||!Array.isArray(b.docs)){bkMsg("Esse arquivo não é um backup do app.");return}
+var ex={};try{var q=await DB.collection(P).orderBy("savedAt","desc").limit(1000).get();q.docs.forEach(function(x){var d=x.data();if(d&&d.rid)ex[d.rid]=d})}catch(e){bkMsg("Não consegui ler os relatórios deste aparelho. Tente de novo.");return}
+var add=0,upd_=0,keep=0,err=0;
+for(var i=0;i<b.docs.length;i++){var d=b.docs[i];if(!d||typeof d.rid!=="string"||!d.rid)continue;
+try{if(d.rid==="_pastas"){var a=[],c=[];try{a=JSON.parse((ex._pastas||{}).lista||"[]")}catch(e){}try{c=JSON.parse(d.lista||"[]")}catch(e){}
+c.forEach(function(x){if(a.indexOf(x)<0)a.push(x)});await DB.doc(P+"/_pastas").set({rid:"_pastas",savedAt:9e15,lista:JSON.stringify(a)})}
+else if(d.rid==="_assin"){if(!ex._assin||!ex._assin.img){await DB.doc(P+"/_assin").set({rid:"_assin",savedAt:9e15-1,img:d.img||""})}}
+else{if(typeof d.json!=="string")continue;var o=ex[d.rid];if(o&&(+o.savedAt||0)>=(+d.savedAt||0)){keep++;continue}
+await DB.doc(P+"/"+d.rid).set(d);if(o)upd_++;else add++}}catch(e){err++}}
+await loadHist();
+var m="Backup restaurado: "+add+(add===1?" relatório novo":" relatórios novos");if(upd_)m+=", "+upd_+" atualizado"+(upd_>1?"s":"");if(keep)m+=", "+keep+" já estava"+(keep>1?"m":"")+" aqui";m+=".";if(err)m+=" "+err+" não puderam ser restaurados.";bkMsg(m)}
+document.addEventListener("click",function(e){var t=e.target.closest&&e.target.closest("#bkx,#bki");if(!t)return;if(t.id==="bkx")bkExport();else{$("bkf").value="";$("bkf").click()}});
+document.addEventListener("change",function(e){if(e.target&&e.target.id==="bkf"&&e.target.files&&e.target.files[0])bkImport(e.target.files[0])});
 async function saveRep(){if(!DB)return;var h=S.h,f=S.f;if(!S.id)S.id="r"+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
-try{await DB.doc(P+"/"+S.id).set({rid:S.id,nome:h.nome||"",pasta:S.pasta||"",savedAt:Date.now(),cliente:h.cliente||"",equip:h.equip||"",chiller:h.chiller||"",tipo:h.tipo||"",local:h.local||"",data:f.data||"",json:JSON.stringify(S)});save();upd();nm(LOCALDB?"Relatório salvo neste aparelho.":"Relatório salvo no histórico.");loadHist()}catch(e){nm(e&&/quota/i.test((e.name||"")+(e.message||""))?"A memória do app neste aparelho está cheia. Exclua relatórios antigos e tente de novo.":"Não consegui salvar. Tente de novo.")}}
+try{await DB.doc(P+"/"+S.id).set({rid:S.id,nome:h.nome||"",pasta:S.pasta||"",savedAt:Date.now(),cliente:h.cliente||"",equip:h.equip||"",chiller:h.chiller||"",tipo:h.tipo||"",local:h.local||"",data:f.data||"",json:JSON.stringify(S)});save();upd();await loadHist();nm(LOCALDB?"Relatório salvo neste aparelho."+(bkPend()>=5?" Faça um backup no Histórico: "+bkPend()+" relatórios ainda não estão no backup.":""):"Relatório salvo no histórico.")}catch(e){nm(e&&/quota/i.test((e.name||"")+(e.message||""))?"A memória do app neste aparelho está cheia. Exclua relatórios antigos e tente de novo.":"Não consegui salvar. Tente de novo.")}}
 async function openRep(id){try{var s=await DB.doc(P+"/"+id).get();if(!s.exists)return;S=JSON.parse(s.data().json);S.id=id;save();rh();rk();rr();upd();rf();nm("Relatório aberto. Edite e toque em Atualizar.");go("rel")}catch(e){nm("Não consegui abrir este relatório.")}}
 /* armazenamento local (GitHub / fora do Claude): mesmos comandos do armazenamento do Claude, guardado neste aparelho */
 function LocalDBls(){var K="chiller-relatorios";
