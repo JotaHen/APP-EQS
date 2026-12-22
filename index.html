@@ -782,7 +782,7 @@ details.vcard>summary{gap:10px}
 /* correções de layout (checagem completa) */
 #ho-top .kk{flex-wrap:wrap;row-gap:4px}
 #ho-top .kk span:last-child{white-space:normal;text-align:right;flex:1 1 auto}
-.tl b{overflow-wrap:anywhere;hyphens:auto}
+.tl b{overflow-wrap:anywhere;-webkit-hyphens:auto;hyphens:auto}
 @media (max-width:360px){.tl b{font-size:12px}.tl{padding:9px}}
 </style>
 </head>
@@ -1100,10 +1100,10 @@ async function addFold(){var n=($("nf").value||"").trim();if(!n||!DB)return;if(F
 async function delFold(b){var f=b.dataset.fdel;if(!b.dataset.arm){b.dataset.arm="1";b.textContent="Confirmar? Relatórios vão para Sem pasta";setTimeout(function(){if(b.isConnected&&b.dataset.arm){b.dataset.arm="";b.textContent="Excluir pasta"}},4000);return}b.dataset.arm="";
 try{for(var i=0;i<RL.length;i++)if(RL[i].pasta===f)await setPasta(RL[i].rid,"");FOLD=FOLD.filter(function(x){return x!==f});await saveFold();if(S.pasta===f){S.pasta="";save()}loadHist()}catch(e){hmsg("Não consegui excluir a pasta.")}}
 async function saveRep(){if(!DB)return;var h=S.h,f=S.f;if(!S.id)S.id="r"+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
-try{await DB.doc(P+"/"+S.id).set({rid:S.id,nome:h.nome||"",pasta:S.pasta||"",savedAt:Date.now(),cliente:h.cliente||"",equip:h.equip||"",chiller:h.chiller||"",tipo:h.tipo||"",local:h.local||"",data:f.data||"",json:JSON.stringify(S)});save();upd();nm(LOCALDB?"Relatório salvo neste aparelho.":"Relatório salvo no histórico.");loadHist()}catch(e){nm("Não consegui salvar. Tente de novo.")}}
+try{await DB.doc(P+"/"+S.id).set({rid:S.id,nome:h.nome||"",pasta:S.pasta||"",savedAt:Date.now(),cliente:h.cliente||"",equip:h.equip||"",chiller:h.chiller||"",tipo:h.tipo||"",local:h.local||"",data:f.data||"",json:JSON.stringify(S)});save();upd();nm(LOCALDB?"Relatório salvo neste aparelho.":"Relatório salvo no histórico.");loadHist()}catch(e){nm(e&&/quota/i.test((e.name||"")+(e.message||""))?"A memória do app neste aparelho está cheia. Exclua relatórios antigos e tente de novo.":"Não consegui salvar. Tente de novo.")}}
 async function openRep(id){try{var s=await DB.doc(P+"/"+id).get();if(!s.exists)return;S=JSON.parse(s.data().json);S.id=id;save();rh();rk();rr();upd();rf();nm("Relatório aberto. Edite e toque em Atualizar.");go("rel")}catch(e){nm("Não consegui abrir este relatório.")}}
 /* armazenamento local (GitHub / fora do Claude): mesmos comandos do armazenamento do Claude, guardado neste aparelho */
-function LocalDB(){var K="chiller-relatorios";
+function LocalDBls(){var K="chiller-relatorios";
 function all(){try{return JSON.parse(localStorage.getItem(K)||"{}")||{}}catch(e){return {}}}
 function put(a){localStorage.setItem(K,JSON.stringify(a))}
 function idOf(p){return String(p).split("/").pop()}
@@ -1116,8 +1116,32 @@ function collection(){var q={o:null,l:1e9},api={orderBy:function(f,dir){q.o=[f,d
 get:function(){var a=all(),arr=Object.keys(a).map(function(k){return a[k]});if(q.o){var f=q.o[0],sg=q.o[1]==="desc"?-1:1;arr.sort(function(x,y){return ((+x[f]||0)-(+y[f]||0))*sg})}
 return Promise.resolve({docs:arr.slice(0,q.l).map(function(v){return{data:function(){return v}}})})}};return api}
 return{doc:doc,collection:collection}}
+
+/* armazenamento do aparelho em IndexedDB (sem o limite de ~5 MB do localStorage); se não houver IndexedDB, usa o localStorage */
+function LocalDB(){var K="chiller-relatorios",LS=LocalDBls(),dbp=null,bad=false;
+function idOf(p){return String(p).split("/").pop()}
+function migrate(db){var raw=null;try{raw=localStorage.getItem(K)}catch(e){}if(!raw)return Promise.resolve();var a;try{a=JSON.parse(raw)||{}}catch(e){return Promise.resolve()}
+var ks=Object.keys(a);if(!ks.length){try{localStorage.removeItem(K)}catch(e){}return Promise.resolve()}
+return new Promise(function(res){var t=db.transaction("docs","readwrite"),st=t.objectStore("docs");ks.forEach(function(k){st.put(a[k],k)});
+t.oncomplete=function(){try{localStorage.removeItem(K)}catch(e){}res()};t.onerror=t.onabort=function(){res()}})}
+function open(){if(dbp)return dbp;dbp=new Promise(function(res,rej){if(!window.indexedDB){rej(new Error("sem idb"));return}var r;try{r=indexedDB.open("chiller-app",1)}catch(e){rej(e);return}
+r.onupgradeneeded=function(){var db=r.result;if(!db.objectStoreNames.contains("docs"))db.createObjectStore("docs")};
+r.onsuccess=function(){res(r.result)};r.onerror=function(){rej(r.error||new Error("idb"))}}).then(function(db){return migrate(db).then(function(){return db})});return dbp}
+function run(mode,fn){return open().then(function(db){return new Promise(function(res,rej){var t=db.transaction("docs",mode),st=t.objectStore("docs"),out;fn(st,function(v){out=v});
+t.oncomplete=function(){res(out)};t.onerror=t.onabort=function(){rej(t.error||new Error("idb"))}})})}
+function act(fi,fl){if(bad)return fl();return open().then(fi,function(){bad=true;return fl()})}
+function doc(p){var id=idOf(p),l=LS.doc(p);return{
+get:function(){return act(function(){return run("readonly",function(st,ret){var r=st.get(id);r.onsuccess=function(){ret(r.result)}}).then(function(v){return{exists:!!v,data:function(){return v}}})},function(){return l.get()})},
+set:function(v){var c=JSON.parse(JSON.stringify(v));return act(function(){return run("readwrite",function(st){st.put(c,id)})},function(){return l.set(v)})},
+update:function(v){var c=JSON.parse(JSON.stringify(v));return act(function(){return run("readwrite",function(st,ret){var r=st.get(id);r.onsuccess=function(){var o=r.result;if(!o){ret("nx");return}for(var k in c)o[k]=c[k];st.put(o,id)}}).then(function(x){if(x==="nx")throw new Error("nao existe")})},function(){return l.update(v)})},
+delete:function(){return act(function(){return run("readwrite",function(st){st["delete"](id)})},function(){return l["delete"]()})}}}
+function collection(){var q={o:null,l:1e9},lc=LS.collection(),api={orderBy:function(f,dir){q.o=[f,dir];lc.orderBy(f,dir);return api},limit:function(n){q.l=n;lc.limit(n);return api},
+get:function(){return act(function(){return run("readonly",function(st,ret){var arr=[],r=st.openCursor();r.onsuccess=function(){var cu=r.result;if(cu){arr.push(cu.value);cu["continue"]()}else ret(arr)}}).then(function(arr){arr=arr||[];
+if(q.o){var f=q.o[0],sg=q.o[1]==="desc"?-1:1;arr.sort(function(x,y){return ((+x[f]||0)-(+y[f]||0))*sg})}
+return{docs:arr.slice(0,q.l).map(function(v){return{data:function(){return v}}})}})},function(){return lc.get()})}};return api}
+return{doc:doc,collection:collection}}
 var LOCALDB=false;
-function useLocal(){DB=LocalDB();P="local";LOCALDB=true;$("sv").hidden=false;$("pfl").hidden=false;$("hm").textContent="Relatórios salvos neste aparelho.";loadHist()}
+function useLocal(){try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist().catch(function(){})}catch(e){}DB=LocalDB();P="local";LOCALDB=true;$("sv").hidden=false;$("pfl").hidden=false;$("hm").textContent="Relatórios salvos neste aparelho.";loadHist()}
 (async function(){try{if(!window.claude){useLocal();return}var r=await Promise.all([claude.use("user"),claude.use("db")]),u=r[0],d=r[1];var id=u?await u.id():null;if(d&&id){DB=d;P="data/users/"+id;sgWatch();$("hm").textContent="";$("sv").hidden=false;$("pfl").hidden=false;loadHist();return}}catch(e){}useLocal()})();
 upd();
 rh();rk();rr();
@@ -1141,7 +1165,7 @@ var tr=t.closest("#cv-t tr");if(tr){$("cv-b").value=tr.dataset.u;cv()}});
 document.addEventListener("input",function(e){if(e.target.closest&&e.target.closest("#v-conv"))cv()});
 var UN=[["bar","bar","bar",1e5],["psi","psi","psi (lbf/pol²)",6894.757293168],["kpa","kPa","kPa (quilopascal)",1000],["mpa","MPa","MPa (megapascal)",1e6],["kgf","kgf/cm²","kgf/cm²",98066.5],["atm","atm","atm (atmosfera)",101325],["mbar","mbar","mbar (milibar)",100],["pa","Pa","Pa (pascal)",1],["mmhg","mmHg","mmHg",133.322368421],["inhg","inHg","inHg (pol. de mercúrio)",3386.38864],["mca","mca","mca (metro de coluna d’água)",9806.65],["mmca","mmca","mmca (mm de coluna d’água)",9.80665],["inh2o","pol. c.a.","pol. c.a. (inH₂O)",249.082],["micron","µmHg","mícron (µmHg, vácuo)",0.133322368421]];
 var UF={},US={};UN.forEach(function(u){UF[u[0]]=u[3];US[u[0]]=u[1]});
-function pv(s){s=(s||"").replace(",",".").trim();if(s===""||s==="-"||s==="+")return null;var n=Number(s);return isFinite(n)?n:null}
+function pv(s){s=(s||"").replace(/\s/g,"");if(s.indexOf(",")>=0)s=s.replace(/\./g,"").replace(",",".");if(s===""||s==="-"||s==="+")return null;var n=Number(s);return isFinite(n)?n:null}
 function fm(n){if(n===0)return "0";var a=Math.abs(n);if(a>=1e9||a<1e-4)return n.toExponential(4).replace(".",",").replace("e+","e");return n.toLocaleString("pt-BR",{maximumSignificantDigits:8})}
 function conv(v,a,ra,b,rb){var p=v*UF[a];if(ra==="g")p+=101325;if(rb==="g")p-=101325;return p/UF[b]}
 function cv(){var v=pv($("cv-v").value),a=$("cv-a").value,b=$("cv-b").value,ra=$("cv-ra").value,rb=$("cv-rb").value;
